@@ -316,7 +316,14 @@ module c7bifu (
       .wait_bus_clr                    (wait_bus_clr)
    );
 
-   assign pf_vaddr_inc = pf_vaddr_q + 4'h8;
+   //assign pf_vaddr_inc = pf_vaddr_q + 4'h8;
+   // Next 8-byte block. pf_vaddr_q can have bit 2 set after a branch to a
+   // ...4 / ...c target; adding 8 kept bit 2, so every following fetch
+   // address was 4 bytes past its block. Fetch data only uses [31:3], but
+   // a fetch exception is reported at pf_vaddr_q: ERA/BADV were block+4,
+   // and the first instruction of the faulting block was skipped after
+   // the handler returned (bl _IO_no_init at libc 0x70000).
+   assign pf_vaddr_inc = {pf_vaddr_q[31:3] + 29'd1, 3'b000};
 
    assign pf_vaddr_in = {32{pf_addr_sel_init}} & 32'h1c000000     |
                         {32{pf_addr_sel_old}}  & pf_vaddr_q       |
