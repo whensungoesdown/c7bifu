@@ -201,10 +201,10 @@ The decode register (`ifu_exu_pc_d`, `inst_d`, `inst_vld_d`) loads when
 `reg_en = ~stall | flush`. The instruction is presented to the EXU as
 `ifu_exu_vld_d = inst_vld_d & ~stall & ~flush`.
 
-`exu_ifu_stall` (from `c7bexu_ecl`) holds decode while an LSU, DIV, CSR
-or TLB instruction is in progress. Because the IQ output is one cycle
+`exu_ifu_stall` (from `c7bexu_ecl`) holds decode while an LSU, DIV, MUL,
+CSR or TLB instruction is in progress. Because the IQ output is one cycle
 behind `rd_en`, the IQ is stalled one cycle earlier by `stall_iq`, which
-also includes the decoded LSU/CSR/DIV/TLB valid signals, so no
+also includes the decoded LSU/CSR/DIV/MUL/TLB valid signals, so no
 instruction is read out of the IQ while it cannot be accepted.
 
 ```

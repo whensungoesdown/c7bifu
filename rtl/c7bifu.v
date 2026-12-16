@@ -245,13 +245,13 @@ module c7bifu (
    // stage must predict whether the currently decoded instructions will cause
    // a stall once they reach the execution (_e) stage.
    // To prevent instructions from being lost (dropped), stall_iq is
-   // preemptively asserted one cycle earlier upon decoding CSR, LSU and DIV
-   // instructions.
+   // preemptively asserted one cycle earlier upon decoding CSR, LSU, DIV and
+   // MUL instructions.
    // Additional instruction types may be added to this preemptive stall logic
    // in the future.
    assign stall_dec = stall;
    //assign stall_iq = stall | ifu_exu_csr_vld_d | ifu_exu_lsu_vld_d | ifu_exu_div_vld_d; 
-   assign stall_iq = stall | ifu_exu_csr_vld_d | ifu_exu_lsu_vld_d | ifu_exu_div_vld_d | ifu_exu_tlb_vld_d; 
+   assign stall_iq = stall | ifu_exu_csr_vld_d | ifu_exu_lsu_vld_d | ifu_exu_div_vld_d | ifu_exu_mul_vld_d | ifu_exu_tlb_vld_d; 
 
    // ifu_fcl makes sure that fcl_req is always comes once cycle after tlb_req
    //wire tlb_req;
