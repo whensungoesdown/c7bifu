@@ -217,30 +217,41 @@ reg inst_vld_reg;
 reg inst_exc_reg;
 reg [5:0] inst_exc_code_reg;
 
+// Load enable of inst_addr_reg, inst_reg and inst_exc_code_reg: 70 register
+// bits.  It is kept as its own net (flush | rd_en), split from
+// inst_vld_reg/inst_exc_reg.  The Quartus-only (* maxfan = 16 *) attribute
+// is commented out for portability; it limits the fan-out of this 70-bit
+// enable net by duplicating its driver, but without it synthesis may drive
+// all 70 enables from one net.  Use an equivalent fan-out constraint in the
+// synthesis flow (e.g. set_max_fanout) if the driver copy is needed.
+//(* maxfan = 16 *) wire iq_reg_en = flush | rd_en;
+wire iq_reg_en = flush | rd_en;
+
 always @(posedge clk or negedge resetn) begin
     if (!resetn) begin
         inst_addr_reg <= 32'b0;
         inst_reg <= 32'b0;
+        inst_exc_code_reg <= 6'b0;
+    end else if (iq_reg_en) begin
+        inst_addr_reg <= flush ? 32'b0 : queue_addr[rd_ptr_idx];
+        inst_reg <= flush ? 32'b0 : queue_data[rd_ptr_idx];
+        inst_exc_code_reg <= flush ? 6'b0 : queue_exc_code[rd_ptr_idx];
+    end
+end
+
+always @(posedge clk or negedge resetn) begin
+    if (!resetn) begin
         inst_vld_reg <= 1'b0;
         inst_exc_reg <= 1'b0;
-        inst_exc_code_reg <= 6'b0;
     end else if (flush) begin
-        inst_addr_reg <= 32'b0;
-        inst_reg <= 32'b0;
         inst_vld_reg <= 1'b0;
         inst_exc_reg <= 1'b0;
-        inst_exc_code_reg <= 6'b0;
+    end else if (rd_en) begin
+        inst_vld_reg <= 1'b1;
+        inst_exc_reg <= queue_exc[rd_ptr_idx];
     end else begin
-        if (rd_en) begin
-            inst_addr_reg <= queue_addr[rd_ptr_idx];
-            inst_reg <= queue_data[rd_ptr_idx];
-            inst_vld_reg <= 1'b1;
-            inst_exc_reg <= queue_exc[rd_ptr_idx];
-            inst_exc_code_reg <= queue_exc_code[rd_ptr_idx];
-        end else begin
-            inst_vld_reg <= 1'b0;
-            inst_exc_reg <= 1'b0;
-        end
+        inst_vld_reg <= 1'b0;
+        inst_exc_reg <= 1'b0;
     end
 end
 

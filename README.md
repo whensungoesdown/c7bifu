@@ -191,7 +191,13 @@ until the outstanding uncached fetch has returned (`~data_stall`), then
   only writes its upper half (`skip_first_half`).
 - Read: `rd_en = ~stall & ~empty & ~flush`. The output (`inst_vld`,
   `inst_addr`, `inst`) is registered, so an instruction appears one
-  cycle after `rd_en`.
+  cycle after `rd_en`. The load enable of `inst_addr_reg`, `inst_reg`
+  and `inst_exc_code_reg` is `iq_reg_en = flush | rd_en` (70 bits);
+  `inst_vld_reg` and `inst_exc_reg` are in a separate always block. The
+  Quartus `(* maxfan = 16 *)` attribute on `iq_reg_en` is commented out
+  for portability: without it synthesis may drive all 70 enables from
+  one net; use an equivalent fan-out constraint in the synthesis flow
+  (`set_max_fanout`) if the driver copy is needed.
 - `flush` (`flush | flush_dly1` from c7bifu) empties the queue and clears
   the output register.
 
