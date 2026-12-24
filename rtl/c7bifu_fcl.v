@@ -76,7 +76,11 @@ module c7bifu_fcl (
    wire wait_bus_clr_q;
 
    assign wait_bus_clr_bgn = csr_ifu_ic_en_pls;
-   assign wait_bus_clr_end = ~data_stall;
+   // Also wait if a request is pending (req_q) at the ic_en-change cycle:
+   // it may be accepted on the same edge, so data_stall alone misses it
+   // and ic_en would switch while the outstanding uncached fetch is still
+   // returning.
+   assign wait_bus_clr_end = ~(data_stall | req_q);
 
    assign wait_bus_clr_in = (~wait_bus_clr_end) & (wait_bus_clr_bgn | wait_bus_clr_q); 
    assign wait_bus_clr = wait_bus_clr_in;
@@ -161,7 +165,9 @@ module c7bifu_fcl (
    // Therefore, cancel fcl_req now.
    //assign fcl_req = req_q;
    //assign fcl_req = req_q & ~iq_full & ~wait_bus_clr_in;
-   assign fcl_req = req_q & ~iq_full & ~wait_bus_clr_in & ~hold_fcl_req;
+   // Do not gate an already pending request with wait_bus_clr_in: it must
+   // complete so the bus drains; req itself is held off while waiting.
+   assign fcl_req = req_q & ~iq_full & ~hold_fcl_req;
 
 
    // ack                                 : _-_____

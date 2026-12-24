@@ -93,7 +93,7 @@ result when it belongs to the current `pf_vaddr_q`:
 req       = ((~req_q & ~d_stall_in) | flush) & ~iq_full & ~wait_bus_clr_in
             & (~hold_fcl_req | flush);
 req_in    = ~ack & (req | req_q);                 // held until ack
-fcl_req   = req_q & ~iq_full & ~wait_bus_clr_in & ~hold_fcl_req;
+fcl_req   = req_q & ~iq_full & ~hold_fcl_req;    // pending request finishes during wait_bus_clr
 
 d_stall_in = (d_stall_q & ~data_vld) | ack;       // waiting for data
 fcl_data_vld = data_vld & ~data_cancel_q;         // drop pre-flush data
@@ -129,7 +129,8 @@ IQ write                      A                    A+8
 
 - t: first cycle with A. `s_vld_g`=0, so `s_found`=0 and no request.
 - t+1: TLB result for A is valid, request goes out, ICU acks
-  (`req_in`=0).
+  (`req_in`=0). Uncached BIU reads return their data from the BIU R
+  register slice one cycle after the external AXI R beat.
 - t+2: data returns, `fcl_data_vld` updates `pf_vaddr_q` to A+8 and the
   data is written into the IQ. `req` rises again because `d_stall_in`
   is 0.
@@ -180,8 +181,18 @@ fetch forever).
 ### wait_bus_clr
 
 When the icache is switched on (`csr_ifu_ic_en_pls`), fetch is held
-until the outstanding uncached fetch has returned (`~data_stall`), then
-`ic_en` takes the new value.
+until the outstanding uncached fetch has returned and no request is
+pending (`~(data_stall | req_q)`), then `ic_en` takes the new value.
+`req` is gated while `wait_bus_clr` is high, but a request already
+pending in `req_q` at the switch cycle is allowed to complete (`fcl_req`
+does not include `~wait_bus_clr_in`).
+
+This closes a race exposed by the BIU R-channel register slice: if a
+request was accepted in the same cycle as `csr_ifu_ic_en_pls`,
+`data_stall` was still 0 so the old wait logic missed it; one cycle
+later `ic_en` switched to 1 while that uncached BIU fetch was still in
+flight, and the IFU data mux selected ICU data instead of the returning
+BIU beat, dropping it and leaving `data_stall` stuck at 1.
 
 ## Instruction queue (c7bifu_iq)
 
